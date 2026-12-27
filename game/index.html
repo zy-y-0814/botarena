@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<meta name="description" content="Sealed-bid delivery-order duels between deterministic bots. Same seed, same duel log. Replay every order, run the league, compare bot versions.">
+<style>
+  :root{
+    --bg:#070a14; --panel:#10172c; --panel2:#141d38; --line:#24315c;
+    --text:#e8eeff; --muted:#93a3cf; --cyan:#2ee6ff; --mag:#ff4d8d;
+    --gold:#ffc94d; --green:#3dffa0; --red:#ff5d5d;
+    --font:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Code","SF Mono",Consolas,"Roboto Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--font);color:var(--text);min-height:100vh;padding:14px 14px 44px;
+    background:radial-gradient(900px 480px at 15% -10%,rgba(46,230,255,.14),transparent 60%),
+               radial-gradient(900px 480px at 85% -10%,rgba(255,77,141,.13),transparent 60%),
+               linear-gradient(180deg,#0c1122,var(--bg) 55%)}
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:2px 0 10px}
+  .logo{display:flex;align-items:center;gap:12px;margin-right:auto}
+  .badge{width:48px;height:48px;border-radius:13px;display:grid;place-items:center;font-size:25px;color:var(--cyan);
+    background:linear-gradient(145deg,#16224a,#0b1229);border:1px solid var(--line);box-shadow:0 0 22px rgba(46,230,255,.25)}
+  h1{font-size:27px;margin:0;letter-spacing:.14em;font-weight:900}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .seedhash{display:flex;gap:10px;flex-wrap:wrap}
+  .seedhash .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 14px;text-align:center}
+  .seedhash .k{font-size:11px;letter-spacing:.18em;color:var(--muted)}
+  .seedhash .v{font-family:var(--mono);font-size:30px;font-weight:800;line-height:1.15;color:var(--gold)}
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+  nav button,.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;
+    padding:9px 16px;font-size:15px;cursor:pointer;font-family:var(--font)}
+  nav button.on{background:linear-gradient(145deg,#1b2c5e,#12204a);border-color:var(--cyan);color:#fff}
+  .btn:hover,nav button:hover{border-color:var(--cyan)}
+  .btn.primary{background:linear-gradient(145deg,#0e7d99,#0a5a70);border-color:var(--cyan);font-weight:700}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+  label{font-size:12px;letter-spacing:.12em;color:var(--muted);display:block;margin-bottom:5px}
+  select,input[type=text],textarea{background:#0b1229;color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;font-size:16px;font-family:var(--font)}
+  textarea{width:100%;font-family:var(--mono);font-size:12px;min-height:110px}
+  .versus{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:stretch;margin-top:6px}
+  .bot{border-radius:16px;padding:16px;border:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel))}
+  .bot.x{box-shadow:inset 0 0 0 1px rgba(46,230,255,.25)} .bot.y{box-shadow:inset 0 0 0 1px rgba(255,77,141,.25)}
+  .bot .face{font-size:44px;line-height:1}
+  .bot .name{font-size:24px;font-weight:900;margin:6px 0 2px}
+  .bot .tag{color:var(--muted);font-size:13px;min-height:18px}
+  .bot .big{font-family:var(--mono);font-size:40px;font-weight:800;margin:8px 0 0}
+  .bot.x .big{color:var(--cyan)} .bot.y .big{color:var(--mag)}
+  .bot .meta{font-family:var(--mono);font-size:15px;color:var(--muted);margin-top:4px;line-height:1.55}
+  .bot.winner{outline:2px solid var(--gold)}
+  .orderbox{text-align:center;min-width:210px}
+  .orderbox .k{font-size:12px;letter-spacing:.18em;color:var(--muted)}
+  .orderbox .v{font-family:var(--mono);font-size:34px;font-weight:800;color:var(--gold);line-height:1.25}
+  .orderbox .why{color:var(--green);font-size:16px;min-height:44px;margin-top:6px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  .progress{height:10px;background:#0b1229;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-top:12px}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--mag));width:0}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono)}
+  th{color:var(--muted);font-family:var(--font);font-size:12px;letter-spacing:.1em}
+  td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}
+  td:first-child,th:first-child{font-family:var(--font)}
+  tr.cur td{background:rgba(255,201,77,.12)}
+  .logwrap{max-height:300px;overflow:auto}
+  .pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--muted)}
+  .good{color:var(--green)} .bad{color:var(--red)} .gold{color:var(--gold)}
+  pre{background:#0b1229;border:1px solid var(--line);border-radius:12px;padding:14px;overflow:auto;font-size:13px;line-height:1.5}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .slider{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .slider output{font-family:var(--mono);width:52px;text-align:right}
+  input[type=range]{flex:1}
+  h2{margin:0 0 10px;font-size:20px} h3{margin:0 0 8px;font-size:16px}
+  p{color:var(--muted);line-height:1.55}
+  .hidden{display:none}
+  @media(max-width:760px){.versus{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.seedhash .v{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><div class="badge">⬢</div>
+      <div><h1>BOTARENA</h1><div class="sub">Sealed-bid delivery duels · 30 orders × 2 legs, seats swapped · seat A wins ties</div></div>
+    </div>
+    <div class="seedhash">
+      <div class="box"><div class="k">SEED</div><div class="v" id="seedShown">42</div></div>
+      <div class="box"><div class="k">DUEL LOG HASH</div><div class="v" id="hashShown">—</div></div>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <button data-screen="arena" class="on">⚔ Arena</button>
+    <button data-screen="replay">↺ Replay</button>
+    <button data-screen="league">🏆 Leaderboard</button>
+    <button data-screen="compare">⇄ Version compare</button>
+    <button data-screen="dev">⌘ Developer + Bot Lab</button>
+  </nav>
+
+  <section id="screen-arena"></section>
+  <section id="screen-replay" class="hidden"></section>
+  <section id="screen-league" class="hidden"></section>
+  <section id="screen-compare" class="hidden"></section>
+  <section id="screen-dev" class="hidden"></section>
+
+  <p>Rules: each order needs 1–5 capacity and pays at most 8–28 points. Cost is 3 points per
+  capacity unit. Both bots bid hidden integers or pass; a bid counts only above cost, at or below
+  the ceiling, with capacity to spare. Lowest valid bid wins and earns bid − cost. Capacity starts
+  at 24 each leg. Same seed + same bots = same duel log, every time.</p>
+</div>
+<script type="module" src="./src/arena-app.js"></script>
+</body>
+</html>
